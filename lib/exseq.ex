@@ -23,7 +23,7 @@ defmodule ExSeq do
       Defaults to `50`.
     * `:max_buffer_size` - events kept while Seq can't be reached. The oldest
       are dropped beyond this. Defaults to `10000`.
-    * `:http_timeout` - connect and receive timeout in milliseconds. Defaults
+    * `:http_timeout` - pool and receive timeout in milliseconds. Defaults
       to `5000`.
 
   Options can be changed at runtime with `:logger.update_handler_config/3`.
