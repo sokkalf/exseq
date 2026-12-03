@@ -205,30 +205,42 @@ defmodule ExSeq.Flusher do
   defp handle_result(state, _batch, :ok), do: %{state | retrying: false, overflowing: false}
 
   defp post(batch, config) do
-    case HTTPoison.post(
-           config.url,
-           messages_as_string_with_newline(:queue.to_list(batch)),
-           headers(config.api_key),
-           timeout: config.http_timeout,
-           recv_timeout: config.http_timeout
+    request =
+      Finch.build(
+        :post,
+        config.url,
+        headers(config.api_key),
+        messages_as_string_with_newline(:queue.to_list(batch))
+      )
+
+    case Finch.request(
+           request,
+           ExSeq.Finch,
+           pool_timeout: config.http_timeout,
+           receive_timeout: config.http_timeout
          ) do
-      {:ok, %HTTPoison.Response{status_code: status}} when status in 200..299 ->
+      {:ok, %Finch.Response{status: status}} when status in 200..299 ->
         :ok
 
       # Seq rejected the payload itself, so retrying won't help.
-      {:ok, %HTTPoison.Response{status_code: status}} when status in [400, 413] ->
+      {:ok, %Finch.Response{status: status}} when status in [400, 413] ->
         {:drop, status}
 
-      {:ok, %HTTPoison.Response{status_code: status}} ->
+      {:ok, %Finch.Response{status: status}} ->
         {:retry, "HTTP #{status}"}
 
-      {:error, %HTTPoison.Error{reason: reason}} ->
-        {:retry, inspect(reason)}
+      {:error, reason} ->
+        {:retry, format_error(reason)}
     end
   rescue
     # Also runs in the Flusher itself when flushing synchronously.
     exception -> {:retry, Exception.message(exception)}
+  catch
+    :exit, reason -> {:retry, inspect(reason)}
   end
+
+  defp format_error(reason) when is_exception(reason), do: Exception.message(reason)
+  defp format_error(reason), do: inspect(reason)
 
   defp messages_as_string_with_newline(messages) do
     messages

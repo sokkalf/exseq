@@ -68,7 +68,7 @@ You can also add it at runtime with `:logger.add_handler(:seq, ExSeq, %{config: 
 | `flush_interval`  | `5`                                  | Seconds between flushes. Buffered events are sent at least this often.     |
 | `batch_size`      | `50`                                 | Events are sent as soon as this many are buffered.                          |
 | `max_buffer_size` | `10000`                              | Events kept while Seq is unreachable. The oldest are dropped beyond this.  |
-| `http_timeout`    | `5000`                               | Connect and receive timeout for requests to Seq, in milliseconds.          |
+| `http_timeout`    | `5000`                               | Pool and receive timeout for requests to Seq, in milliseconds.             |
 
 ### Upgrading from 0.1
 
