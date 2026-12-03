@@ -210,6 +210,27 @@ defmodule ExSeq.FlusherTest do
     assert %{count: 1, retrying: true} = :sys.get_state(flusher)
   end
 
+  test "retries when Seq cannot be reached", %{bypass: bypass, url: url} do
+    Bypass.down(bypass)
+    flusher = start_flusher(seq_url: url, batch_size: 1)
+
+    log =
+      capture_log(fn ->
+        GenServer.cast(flusher, {:receive, event("one")})
+        await_idle(flusher)
+      end)
+
+    assert log =~ "Couldn't send 1 events to Seq (connection refused). Will retry."
+    assert %{count: 1, retrying: true} = :sys.get_state(flusher)
+
+    Bypass.up(bypass)
+    respond_with(bypass, [201])
+    send(flusher, :tick)
+    assert_receive {:events, ["one"]}
+    await_idle(flusher)
+    assert %{count: 0, retrying: false} = :sys.get_state(flusher)
+  end
+
   test "flushes everything on request", %{bypass: bypass, url: url} do
     respond_with(bypass, [201, 201])
     flusher = start_flusher(seq_url: url, batch_size: 2)
